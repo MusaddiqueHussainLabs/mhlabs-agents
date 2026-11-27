@@ -1,0 +1,86 @@
+# Azure DevOps pipeline — build and publish omnicorepilot_agents
+# Triggered on merge into main. Stages run in sequence: Build → Publish.
+# Pre-requisite: create feed 'omnicorepilot-feed' in Azure Artifacts and a
+# service connection named 'omnicorepilot-artifacts-connection' before running.
+
+trigger:
+  branches:
+    include:
+      - main
+
+pool:
+  vmImage: 'ubuntu-latest'
+
+variables:
+  PYTHON_VERSION: '3.12'
+  FEED_NAME: 'agentic-ai-boilerplate-feed'
+  PROJECT_NAME: 'HealthcareContactCenter-POC'
+  SERVICE_CONNECTION: 'omnicorepilot-artifacts-connection'
+
+stages:
+
+# ── Stage 1: Build ─────────────────────────────────────────────────────────────
+  - stage: Build
+    displayName: 'Build Wheel'
+    jobs:
+      - job: BuildWheel
+        displayName: 'python -m build'
+        steps:
+          - task: UsePythonVersion@0
+            displayName: 'Use Python $(PYTHON_VERSION)'
+            inputs:
+              versionSpec: '$(PYTHON_VERSION)'
+              addToPath: true
+
+          - script: pip install build
+            displayName: 'Install build frontend'
+
+          - script: python -m build
+            displayName: 'Build .whl and .tar.gz'
+
+          - task: PublishBuildArtifacts@1
+            displayName: 'Publish dist/ as pipeline artifact'
+            inputs:
+              PathtoPublish: 'dist/'
+              ArtifactName: 'python-dist'
+              publishLocation: 'Container'
+
+# ── Stage 2: Publish ───────────────────────────────────────────────────────────
+  - stage: Publish
+    displayName: 'Publish to Azure Artifacts'
+    dependsOn: Build
+    condition: succeeded('Build')
+    jobs:
+      - job: TwineUpload
+        displayName: 'twine upload → $(FEED_NAME)'
+        steps:
+          - task: UsePythonVersion@0
+            displayName: 'Use Python $(PYTHON_VERSION)'
+            inputs:
+              versionSpec: '$(PYTHON_VERSION)'
+              addToPath: true
+
+          - task: DownloadBuildArtifacts@1
+            displayName: 'Download wheel artifact'
+            inputs:
+              buildType: 'current'
+              artifactName: 'python-dist'
+              downloadPath: '$(System.ArtifactsDirectory)'
+
+          - script: pip install twine
+            displayName: 'Install twine'
+
+          - task: TwineAuthenticate@1
+            displayName: 'Authenticate to Azure Artifacts feed'
+            inputs:
+              artifactFeed: '$(PROJECT_NAME)/$(FEED_NAME)'
+              # TwineAuthenticate writes credentials to $(PYPIRC_PATH)
+
+          - script: |
+              twine upload \
+                --repository "$(FEED_NAME)" \
+                --config-file "$(PYPIRC_PATH)" \
+                --non-interactive \
+                "$(System.ArtifactsDirectory)/python-dist/"*.whl \
+                "$(System.ArtifactsDirectory)/python-dist/"*.tar.gz
+            displayName: 'Upload to feed (skip if version already exists)'
