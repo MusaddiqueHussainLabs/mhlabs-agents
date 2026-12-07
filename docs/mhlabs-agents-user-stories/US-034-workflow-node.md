@@ -2,7 +2,7 @@
 
 ```
 You are implementing US-034 (this backlog's own numbering — unrelated to the sample US-034 you
-uploaded, which was from the source healthcare_agents repo's Key Vault story, used only as a
+uploaded, which was from the source mhlabs_agents repo's Key Vault story, used only as a
 formatting reference): the make_*_node() factory pattern every workflow's nodes are built from,
 including the from_prior_outputs() handoff wired concretely.
 

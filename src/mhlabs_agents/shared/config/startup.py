@@ -38,7 +38,7 @@ _SECRET_NAMES = [
 def create_secrets_provider(settings: Settings) -> BaseSecretsProvider:
     """
     Factory dispatch for secrets provider selection (§4, §8) — the one place
-    resolve_secrets() (below) and factory.py's create_full_system() both
+    resolve_secrets() (below) and factory.py's create_managed_system() both
     construct the active BaseSecretsProvider from. SECRETS_PROVIDER is
     mandatory in every environment (§4) — each branch fails fast with
     StartupError if that provider's own required connection config is missing.
@@ -76,5 +76,9 @@ async def resolve_secrets(
     to whichever SECRETS_PROVIDER is configured via create_secrets_provider() above.
     """
     provider = provider or create_secrets_provider(settings)
-    await provider.load_all(_SECRET_NAMES)
-    settings.apply_secrets(provider)
+
+    try:
+        await provider.load_all(_SECRET_NAMES)
+        settings.apply_secrets(provider)
+    finally:
+        await provider.close()

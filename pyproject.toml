@@ -1,14 +1,16 @@
 [build-system]
-requires = ["setuptools>=68.0", "wheel"]
+requires = ["setuptools >= 77.0.3"]
 build-backend = "setuptools.build_meta"
 
 [project]
 name = "mhlabs-agents"
-version = "0.0.4"
+version = "0.1.0"
 description = "A domain-agnostic multi-agent framework with LangGraph, MCP, MongoDB, and pluggable backends."
-requires-python = ">=3.11"
-authors = [{name = "Ascendion"}]
-license = {text = "MIT"}
+requires-python = ">=3.11,<3.14"
+authors = [{name = "MHLabs"}]
+license = "MIT"
+license-files = ["LICENSE"]
+readme = "README.md"
 
 dependencies = [
     # Core, always-needed regardless of any provider choice
@@ -27,7 +29,7 @@ dependencies = [
     "anyio==4.14.2",
     "uuid6==2025.0.1",
 
-    # LLM providers (six providers, always present)
+    # LLM providers (five providers, always present)
     "langchain-anthropic==1.5.5",
     "langchain-openai==1.4.3",
     "langchain-aws==1.7.0",

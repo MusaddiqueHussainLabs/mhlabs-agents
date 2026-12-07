@@ -7,10 +7,12 @@ backend shipped as real, working, runtime-selectable code — no scaffolding eng
 no templating, no generation step. Clone it, configure `.env`, and build on top of it
 directly.
 
-This repo is a generalized boilerplate derived from a real, production `healthcare_agents`
-codebase, with the healthcare-specific domain replaced by a small example domain
-(`example_research` → `example_writer`, orchestrated by a `SupervisorAgent`) that
-demonstrates every pattern end-to-end.
+The framework provides configurable agents, workflows, skills,
+tool integration, persistence, observability, and multi-provider
+LLM integration.
+
+It is designed to be consumed as a Python library by applications
+and services.
 
 ## What's in the box
 

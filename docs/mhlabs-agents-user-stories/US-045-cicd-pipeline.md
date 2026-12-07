@@ -4,7 +4,7 @@
 You are implementing US-045: the Azure DevOps CI/CD pipeline — trigger strategy, variables,
 stages, prerequisites, and the full YAML, matching SPEC.md §29 exactly, including the PR-gated
 `main.py --demo all` step that this repo's own CLAUDE.md calls out as a deliberate improvement
-over the source healthcare_agents pipeline (which has no PR gate at all).
+over the source mhlabs_agents pipeline (which has no PR gate at all).
 
 STEP 1 — Read SPEC.md completely. Pay close attention to:
   §29 (Azure DevOps CI/CD Pipeline — the ENTIRE section: Trigger Strategy diagram, Pipeline

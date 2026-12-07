@@ -1,3 +1,5 @@
+from datetime import datetime
+
 from mhlabs_agents.shared.constants import ERR_WORKFLOW_DELETE_BUILTIN
 from mhlabs_agents.shared.db.repositories.audit_repository import AuditRepository
 from mhlabs_agents.shared.models.workflow_document import WorkflowDocument
@@ -29,6 +31,45 @@ class WorkflowRepository:
 
         await workflow_doc.insert()
         return workflow_doc
+
+    async def update_definition(
+        self,
+        workflow_name: str,
+        definition: dict,
+        actor: str,
+    ) -> WorkflowDocument:
+        """Update a workflow definition and record the change."""
+        workflow = await self.get(workflow_name)
+        if not workflow:
+            raise ValueError(f"Workflow {workflow_name} not found")
+
+        before_dict = workflow.model_dump(mode="json")
+        updated_at = datetime.utcnow()
+
+        await WorkflowDocument.find(
+            WorkflowDocument.workflow_name == workflow_name
+        ).update(
+            {
+                "$set": {
+                    "definition": definition,
+                    "updated_at": updated_at,
+                }
+            }
+        )
+
+        workflow.definition = definition
+        workflow.updated_at = updated_at
+
+        await self._audit.log_crud(
+            actor=actor,
+            action="workflow.update_definition",
+            resource_type="workflow",
+            resource_id=str(workflow.id),
+            before=before_dict,
+            after=workflow.model_dump(mode="json"),
+        )
+
+        return workflow
 
     async def get(self, workflow_name: str) -> WorkflowDocument | None:
         """Fetch a WorkflowDocument by workflow_name."""

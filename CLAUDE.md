@@ -3,7 +3,7 @@
 This file is read automatically by Claude Code at the start of every session.
 It is the permanent contract between you and every engineer (human or AI) working in this repo.
 
-Lineage note: this repo is a generalized boilerplate derived from `healthcare_agents`. This `CLAUDE.md` mirrors that repo's own governance file, adjusted for two deliberate differences that apply here and nowhere else in the project family: (1) there is no `tests/` directory — `main.py` is the verification gate (§27 below references `SPEC.md`'s own numbering); (2) `requirements.txt`/`pyproject.toml` versions are refreshed on a periodic cadence rather than pinned once at repo creation and left static — see `SPEC.md` §22 for the exact mechanism, which is fully reconciled with, not an exception to, rule 8 below.
+This repository contains the `mhlabs_agents` framework, a reusable, domain-agnostic multi-agent Python package. This `CLAUDE.md` mirrors that repo's own governance file, adjusted for two deliberate differences that apply here and nowhere else in the project family: (1) there is no `tests/` directory — `main.py` is the verification gate (§27 below references `SPEC.md`'s own numbering); (2) `requirements.txt`/`pyproject.toml` versions are refreshed on a periodic cadence rather than pinned once at repo creation and left static — see `SPEC.md` §22 for the exact mechanism, which is fully reconciled with, not an exception to, rule 8 below.
 
 ---
 

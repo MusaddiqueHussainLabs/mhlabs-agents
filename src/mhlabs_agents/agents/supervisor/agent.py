@@ -113,7 +113,7 @@ class SupervisorAgent(BaseAgent):
                 selected_workflow=input.selected_workflow,
             )
             # ROUTING_STRATEGY_FORCED: validate before any LLM call
-            workflow_names = {wf.workflow_name for wf in self._workflow_registry.list_all()}
+            workflow_names = {wf.workflow_name for wf in self._workflow_registry.list_enabled()}
             if input.selected_workflow not in workflow_names:
                 raise WorkflowNotFoundError(
                     ERR_WORKFLOW_NOT_FOUND.format(name=input.selected_workflow)
@@ -155,7 +155,7 @@ class SupervisorAgent(BaseAgent):
         self, input: "SupervisorInput", started_at: datetime
     ) -> AgentOutput:
         """Run exactly one selected workflow."""
-        workflow = self._workflow_registry.get(input.selected_workflow)
+        workflow = self._workflow_registry.get_enabled(input.selected_workflow)
         completed_at = datetime.utcnow()
         duration_ms = int((completed_at - started_at).total_seconds() * 1000)
 
@@ -208,7 +208,7 @@ class SupervisorAgent(BaseAgent):
         executions = []
         for workflow_name in input.workflow_names:
             try:
-                workflow = self._workflow_registry.get(workflow_name)
+                workflow = self._workflow_registry.get_enabled(workflow_name)
                 workflow_input = AgentInput(
                     messages=input.messages,
                     thread_id=input.thread_id,
@@ -261,7 +261,7 @@ class SupervisorAgent(BaseAgent):
 
         async def run_one_workflow(workflow_name: str) -> WorkflowExecutionRecord:
             try:
-                workflow = self._workflow_registry.get(workflow_name)
+                workflow = self._workflow_registry.get_enabled(workflow_name)
                 workflow_input = AgentInput(
                     messages=input.messages,
                     thread_id=input.thread_id,
@@ -362,7 +362,7 @@ class SupervisorAgent(BaseAgent):
 
         async def run_one_workflow(workflow_name: str) -> WorkflowExecutionRecord:
             try:
-                workflow = self._workflow_registry.get(workflow_name)
+                workflow = self._workflow_registry.get_enabled(workflow_name)
                 workflow_input = AgentInput(
                     messages=input.messages,
                     thread_id=input.thread_id,

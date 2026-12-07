@@ -1,3 +1,4 @@
+from contextlib import AsyncExitStack
 from pymongo import AsyncMongoClient
 from beanie import init_beanie
 from langgraph.checkpoint.base import BaseCheckpointSaver
@@ -22,24 +23,31 @@ from mhlabs_agents.shared.constants import (
 
 async def init_beanie_db(settings: Settings) -> AsyncMongoClient:
     """
-    pymongo.AsyncMongoClient (NOT motor.AsyncIOMotorClient) per SPEC.md §6.
-    Database selected by ATTRIBUTE access: getattr(client, settings.MONGODB_DB_NAME) —
-    never client["db_name"].
+    Initialize Beanie using PyMongo's AsyncMongoClient.
+    Returns the client so the application can manage its lifecycle.
     """
     client = AsyncMongoClient(settings.MONGODB_URI)
-    database = getattr(client, settings.MONGODB_DB_NAME)
-    await init_beanie(
-        database=database,
-        document_models=[
-            SkillDocument,
-            SkillVersionDocument,
-            AgentConfigDocument,
-            WorkflowDocument,
-            AuditLogDocument,
-            TraceDocument,
-        ],
-    )
-    return client
+
+    try:
+        database = getattr(client, settings.MONGODB_DB_NAME)
+
+        await init_beanie(
+            database=database,
+            document_models=[
+                SkillDocument,
+                SkillVersionDocument,
+                AgentConfigDocument,
+                WorkflowDocument,
+                AuditLogDocument,
+                TraceDocument,
+            ],
+        )
+
+        return client
+
+    except BaseException:
+        await client.close()
+        raise
 
 
 class CheckpointerInitError(Exception):
@@ -49,33 +57,49 @@ class CheckpointerInitError(Exception):
 
 
 async def init_checkpointer(
-    settings: Settings, config: MemoryConfig
+    settings: Settings,
+    config: MemoryConfig,
+    resource_stack: AsyncExitStack,
 ) -> BaseCheckpointSaver:
     """
-    §17 three-way dispatch based on CHECKPOINTER setting:
-    - in_memory: InMemorySaver (also used automatically if ENVIRONMENT=development)
-    - redis: Redis-backed saver (requires langgraph-checkpoint-redis and REDIS_URL)
-    - mongodb: MongoDB-backed saver (via langgraph-checkpoint-mongodb, requires MONGODB_URI)
+    Initialize the configured LangGraph checkpointer.
+
+    Context-managed checkpoint connections are retained by resource_stack
+    and released when the owning AgentRuntime shuts down.
     """
-    if settings.CHECKPOINTER == MEMORY_BACKEND_IN_MEMORY or settings.ENVIRONMENT == ENV_DEVELOPMENT:
+    if (
+        settings.CHECKPOINTER == MEMORY_BACKEND_IN_MEMORY
+        or settings.ENVIRONMENT == ENV_DEVELOPMENT
+    ):
         return InMemorySaver()
+
     elif settings.CHECKPOINTER == MEMORY_BACKEND_REDIS:
         try:
             from langgraph.checkpoint.redis import RedisSaver
 
-            return RedisSaver.from_conn_string(settings.REDIS_URL)
+            return resource_stack.enter_context(
+                RedisSaver.from_conn_string(settings.REDIS_URL)
+            )
         except Exception as e:
-            raise CheckpointerInitError(ERR_CHECKPOINTER_INIT.format(error=str(e))) from e
+            raise CheckpointerInitError(
+                ERR_CHECKPOINTER_INIT.format(error=str(e))
+            ) from e
+
     elif settings.CHECKPOINTER == MEMORY_BACKEND_MONGODB:
         try:
             from langgraph.checkpoint.mongodb import MongoDBSaver
 
-            return MongoDBSaver.from_conn_string(
-                conn_string=settings.MONGODB_URI,
-                db_name=settings.MONGODB_DB_NAME,
+            return resource_stack.enter_context(
+                MongoDBSaver.from_conn_string(
+                    conn_string=settings.MONGODB_URI,
+                    db_name=settings.MONGODB_DB_NAME,
+                )
             )
         except Exception as e:
-            raise CheckpointerInitError(ERR_CHECKPOINTER_INIT.format(error=str(e))) from e
+            raise CheckpointerInitError(
+                ERR_CHECKPOINTER_INIT.format(error=str(e))
+            ) from e
+
     else:
         raise CheckpointerInitError(
             ERR_CHECKPOINTER_INIT.format(

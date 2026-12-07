@@ -88,6 +88,27 @@ class WorkflowRegistry:
         except Exception:
             raise
 
+    async def disable(self, name: str, actor: str) -> None:
+        """Disable a workflow in persistence and all runtime registries."""
+        workflow = self.get(name)
+
+        tool_registration = next(
+            (
+                registration
+                for registration in self._shared_tool_registry.list_all()
+                if registration.tool_type == TOOL_TYPE_WORKFLOW
+                and registration.source == name
+            ),
+            None,
+        )
+
+        await self._workflow_repository.disable(name, actor)
+
+        workflow._definition.enabled = False
+
+        if tool_registration is not None:
+            self._shared_tool_registry.disable(tool_registration.name)
+
     def get(self, name: str) -> "BaseWorkflow":
         """
         Get a workflow by name.
@@ -99,6 +120,20 @@ class WorkflowRegistry:
                 ERR_WORKFLOW_NOT_FOUND.format(name=name)
             )
         return self._workflows[name]
+
+    def get_enabled(self, name: str) -> "BaseWorkflow":
+        """Get an enabled workflow by name.
+
+        Raises WorkflowNotFoundError if the workflow is missing or disabled.
+        """
+        workflow = self.get(name)
+
+        if not workflow._definition.enabled:
+            raise WorkflowNotFoundError(
+                ERR_WORKFLOW_NOT_FOUND.format(name=name)
+            )
+
+        return workflow
 
     def list_all(self) -> list["BaseWorkflow"]:
         """List all registered workflows."""

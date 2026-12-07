@@ -3,6 +3,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any
 
+from contextlib import AsyncExitStack
 from pydantic import PrivateAttr
 from pymongo import AsyncMongoClient
 from langchain_core.language_models.chat_models import BaseChatModel
@@ -51,6 +52,24 @@ from mhlabs_agents.shared.models.agent_config_document import MemoryConfig
 
 logger = structlog.get_logger(__name__)
 
+@dataclass
+class AgentRuntime:
+    """Managed agent system with explicit resource lifecycle."""
+
+    supervisor: Any
+    agents: dict[str, Any]
+    workflows: dict[str, Any]
+    workflow_repository: WorkflowRepository
+    workflow_registry: Any
+    mongo_client: AsyncMongoClient
+    resource_stack: AsyncExitStack
+
+    async def close(self) -> None:
+        """Release all resources owned by this runtime."""
+        await self.resource_stack.aclose()
+
+# Retain resources for legacy callers that cannot explicitly close runtimes.
+_LEGACY_RUNTIMES: list[AgentRuntime] = []
 
 # ═══════════════════════════════════════════════════════════════════════════════════
 # Provider Selection Factory Functions (§4, §23)
@@ -112,10 +131,16 @@ async def build_beanie(settings: Settings) -> AsyncMongoClient:
 
 
 async def build_checkpointer(
-    settings: Settings, memory_config: MemoryConfig
+    settings: Settings,
+    memory_config: MemoryConfig,
+    resource_stack: AsyncExitStack,
 ) -> BaseCheckpointSaver:
-    """STEP 3: Initialize the checkpointer (LangGraph thread checkpoint backend)."""
-    return await init_checkpointer(settings, memory_config)
+    """STEP 3: Initialize the checkpointer and retain its resources."""
+    return await init_checkpointer(
+        settings,
+        memory_config,
+        resource_stack,
+    )
 
 
 def build_blob_storage_provider(settings: Settings) -> BaseBlobStorageProvider:
@@ -187,8 +212,8 @@ def build_shared_tool_registry() -> SharedToolRegistry:
 @dataclass
 class SharedDeps:
     """
-    Bundles shared, constructor-injected collaborators built once in create_full_system()
-    and threaded through every create_*_agent/create_*_workflow call.
+    Bundles shared, constructor-injected collaborators built once during
+    system initialization and threaded through every create_*_agent/create_*_workflow call.
     """
 
     checkpointer: BaseCheckpointSaver
@@ -349,15 +374,20 @@ async def create_example_workflow(
 
 
 # ═══════════════════════════════════════════════════════════════════════════════════
-# Main entry point: create_full_system
+# Main entry point: build_system_components
 # ═══════════════════════════════════════════════════════════════════════════════════
 
 
-async def create_full_system(
+async def _build_system_components(
     settings: Settings,
-) -> tuple[Any, dict[str, Any], dict[str, Any]]:
+    resource_stack: AsyncExitStack,
+) -> tuple[Any, dict[str, Any], dict[str, Any], Any, Any, AsyncMongoClient]:
     """
-    The ONE entry point main.py (§27) and fastapi-boilerplate's app startup both call.
+    Internal builder for the complete agent system.
+
+    Initializes shared dependencies, agents, workflows, and supervisor.
+    Returns the system components together with the Beanie MongoDB client.
+    The caller owns the lifecycle of the supplied resource_stack and returned client.
 
     Runs the full wiring order (SPEC.md §23) end-to-end:
       1. resolve_secrets
@@ -375,21 +405,27 @@ async def create_full_system(
       13. register workflows in WorkflowRegistry
       14. build SupervisorAgent LAST (depends on workflow tools already registered)
 
-    Returns (supervisor, {agent_name: agent}, {workflow_name: workflow}).
+    Returns the supervisor, agents, workflows, workflow repository,
+    workflow registry, and Beanie MongoDB client.
     """
-    logger.info("factory.create_full_system.start")
+    logger.info("factory.build_system_components.start")
 
     # STEP 1: Resolve secrets (unconditional, first)
     await resolve_secrets_step(settings)
     logger.info("factory.step1.secrets_resolved")
 
     # STEP 2: Initialize Beanie/MongoDB
-    await build_beanie(settings)
+    mongo_client = await build_beanie(settings)
+    resource_stack.push_async_callback(mongo_client.close)
     logger.info("factory.step2.beanie_initialized")
 
     # STEP 3: Initialize checkpointer
     memory_config = MemoryConfig()
-    checkpointer = await build_checkpointer(settings, memory_config)
+    checkpointer = await build_checkpointer(
+        settings,
+        memory_config,
+        resource_stack,
+    )
     logger.info("factory.step3.checkpointer_initialized")
 
     # STEP 4: Build blob storage provider
@@ -480,9 +516,56 @@ async def create_full_system(
     supervisor = await create_supervisor_agent(settings, deps, workflow_registry)
     logger.info("factory.agent_built", agent="supervisor")
 
-    logger.info("factory.create_full_system.complete")
-    return supervisor, agents, workflows
+    logger.info("factory.build_system_components.complete")
+    return (
+        supervisor,
+        agents,
+        workflows,
+        workflow_repository,
+        workflow_registry,
+        mongo_client,
+    )
 
+async def create_managed_system(settings: Settings) -> AgentRuntime:
+    """
+    Create a managed agent system with explicit resource lifecycle.
+
+    The caller must invoke runtime.close() during application shutdown.
+    """
+    resource_stack = AsyncExitStack()
+
+    try:
+        supervisor, agents, workflows, workflow_repository, workflow_registry, mongo_client = (
+            await _build_system_components(settings, resource_stack)
+        )
+
+        return AgentRuntime(
+            supervisor=supervisor,
+            agents=agents,
+            workflows=workflows,
+            workflow_repository=workflow_repository,
+            workflow_registry=workflow_registry,
+            mongo_client=mongo_client,
+            resource_stack=resource_stack,
+        )
+
+    except BaseException:
+        await resource_stack.aclose()
+        raise
+
+async def create_full_system(
+    settings: Settings,
+) -> tuple[Any, dict[str, Any], dict[str, Any]]:
+    """
+    Legacy entry point retained for backward compatibility.
+
+    Prefer create_managed_system() for new integrations.
+    """
+    runtime = await create_managed_system(settings)
+
+    _LEGACY_RUNTIMES.append(runtime)
+
+    return runtime.supervisor, runtime.agents, runtime.workflows
 
 # ═══════════════════════════════════════════════════════════════════════════════════
 # Middleware smoke checks (§10, §27 demo_middleware) — one isolated create_agent()

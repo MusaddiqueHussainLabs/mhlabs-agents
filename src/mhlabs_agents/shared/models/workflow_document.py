@@ -23,6 +23,7 @@ class WorkflowDocument(Document):
     workflow_name: Annotated[str, Indexed(unique=True)]
     display_name: str
     description: str
+    definition: dict[str, Any] = Field(default_factory=dict)
     enabled: bool = True
     is_builtin: bool = False  # builtins can only be disabled, never deleted — mirrors SkillDocument's rule
     agent_names: list[str] = []
