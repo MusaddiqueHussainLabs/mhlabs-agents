@@ -1,4 +1,4 @@
-# Byte-compiled / optimized / DLL files
+﻿# Byte-compiled / optimized / DLL files
 __pycache__/
 *.py[cod]
 *$py.class
@@ -136,3 +136,26 @@ dmypy.json
 
 # Cython debug symbols
 cython_debug/
+
+# IDEs and editors
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Local environment and secrets
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Local databases and runtime data
+*.sqlite
+*.sqlite3
+
+# Local tooling
+.ruff_cache/
+.pyright/
+
+# Local virtual environments
+.venv*/

@@ -67,6 +67,11 @@ dependencies = [
     "watchtower==3.4.0",
 ]
 
+[project.urls]
+Homepage = "https://github.com/MusaddiqueHussainLabs/mhlabs-agents"
+Repository = "https://github.com/MusaddiqueHussainLabs/mhlabs-agents"
+Issues = "https://github.com/MusaddiqueHussainLabs/mhlabs-agents/issues"
+
 [tool.setuptools]
 package-dir = {"" = "src"}
 

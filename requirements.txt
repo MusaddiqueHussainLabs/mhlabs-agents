@@ -1,4 +1,4 @@
-# Exact pins, refreshed periodically — see SPEC.md §22. Do not hand-edit floors here; this file
+# Exact pins, refreshed periodically. Keep this file synchronized with pyproject.toml;
 # must always be fully reproducible on its own.
 
 # Core, always-needed regardless of any provider choice

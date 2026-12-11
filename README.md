@@ -1,173 +1,349 @@
-# mhlabs_agents
+# mhlabs-agents
 
-A domain-agnostic, production-oriented multi-agent framework boilerplate built on
-**LangChain / LangGraph**, **MongoDB (Beanie ODM)**, and **MCP**, with every LLM
-provider, secrets provider, object storage provider, checkpointer, and observability
-backend shipped as real, working, runtime-selectable code — no scaffolding engine,
-no templating, no generation step. Clone it, configure `.env`, and build on top of it
-directly.
+**mhlabs-agents** is a domain-agnostic Python framework for building modular, extensible, production-oriented multi-agent systems.
 
-The framework provides configurable agents, workflows, skills,
-tool integration, persistence, observability, and multi-provider
-LLM integration.
+Built on **LangChain, LangGraph, MongoDB (Beanie ODM), and the Model Context Protocol (MCP)**, it provides reusable components for agents, workflows, tools, skills, persistence, LLM integration, secrets management, object storage, and observability.
 
-It is designed to be consumed as a Python library by applications
-and services.
+The framework supports multiple providers and backends through runtime configuration, allowing applications to select the infrastructure and services they need without coupling their business logic to a particular cloud provider.
 
-## What's in the box
+It is designed to be installed and consumed as a Python package by applications and services, while also providing runnable examples and integration demonstrations.
 
-- **Agents** built via `langchain.agents.create_agent()`, each with a standard,
-  fixed-order middleware stack (skills, PII redaction, human-in-the-loop, model/tool
-  retry, task tracking) and a canonical `AgentInput` / `AgentOutput` /
-  `AgentStreamChunk` envelope with optional structured I/O hooks.
-- **Workflows** as hand-built LangGraph `StateGraph`s composing agents as nodes,
-  exposed back to a `SupervisorAgent` as ordinary LangChain tools
-  (`run_workflow_*`) via `WorkflowRegistry` — new workflows become routable with
-  zero changes to the supervisor.
-- **Six LLM providers**, always present, selected per-agent at runtime:
-  Anthropic, OpenAI, Azure OpenAI, AWS Bedrock, GCP Vertex AI, Ollama — plus an
-  optional LiteLLM Proxy auto-router.
-- **Four secrets providers** (Azure Key Vault, AWS Secrets Manager, GCP Secret
-  Manager, HashiCorp Vault) — a secrets provider is **mandatory in every
-  environment**, including local dev; there is no bypass and no way to place a real
-  secret value in `.env`.
-- **Four object storage providers** (Azure Blob, AWS S3, GCP Cloud Storage, MinIO),
-  three checkpointer backends (MongoDB, Redis, in-memory), and observability across
-  Langfuse (LLM tracing) and Azure App Insights / AWS CloudWatch / GCP Cloud
-  Monitoring / OpenTelemetry+Prometheus (platform tracing) — every backend picked by
-  a plain `.env` value, dispatched through simple `if`/`elif`/`raise` factory
-  functions.
-- **MCP client support** and **DB-driven, versioned, sandboxed dynamic skills**
-  (RestrictedPython), both real code, toggled at runtime.
-- **MongoDB (Beanie)** as the system of record for agent configs, skills, workflows,
-  audit logs, and traces, seeded at startup by `SeederService`.
+## What's included
 
-See [`SPEC.md`](SPEC.md) for the complete, authoritative specification (31
-sections) and [`CLAUDE.md`](CLAUDE.md) for the engineering rules this repo is built
-and maintained under. Per-story design docs live under
-[`docs/mhlabs-agents-user-stories/`](docs/mhlabs-agents-user-stories/).
+### Agent and workflow orchestration
 
-## Project structure
+- **Agent framework:** Agents built using `langchain.agents.create_agent()`, with a standardized middleware stack supporting skills, PII redaction, human-in-the-loop interactions, model and tool retries, and task tracking.
+- **Standardized I/O:** Canonical `AgentInput`, `AgentOutput`, and `AgentStreamChunk` models, with support for structured input and output.
+- **Workflow orchestration:** LangGraph `StateGraph` workflows that compose agents and other processing nodes into reusable execution pipelines.
+- **Supervisor routing:** A `SupervisorAgent` that exposes registered workflows as tools, supporting both forced and adaptive routing.
+- **Extensibility:** New agents, tools, and workflows can be registered without requiring changes to the core orchestration framework.
 
+### LLM integrations
+
+Six supported provider integrations:
+
+- Anthropic
+- OpenAI
+- Azure OpenAI
+- AWS Bedrock
+- Google Cloud Vertex AI
+- Ollama
+
+Provider selection is configurable at runtime. An optional LiteLLM Proxy integration supports model routing and automatic complexity-based selection.
+
+### Secrets management
+
+Four supported secrets backends:
+
+- Azure Key Vault
+- AWS Secrets Manager
+- Google Cloud Secret Manager
+- HashiCorp Vault
+
+A secrets provider is mandatory, including in local development. Application secrets are resolved at startup through the configured provider rather than stored as plaintext values in `.env`.
+
+### Storage and persistence
+
+Supported object storage integrations:
+
+- Azure Blob Storage
+- AWS S3
+- Google Cloud Storage
+- MinIO
+
+Supported checkpointer backends:
+
+- MongoDB
+- Redis
+- In-memory
+
+MongoDB with Beanie ODM provides persistent storage for agent configurations, skills, workflows, audit records, and related framework data. `SeederService` initializes the required framework records during startup.
+
+### Tools, skills, and MCP
+
+- MCP client integration for connecting agents to external tools and services.
+- Shared tool registry for reusable tool registration and discovery.
+- Database-driven, versioned dynamic skills.
+- RestrictedPython-based sandboxing for supported dynamic skill execution.
+- Runtime configuration to enable or disable optional capabilities.
+
+### Observability
+
+The framework supports configurable LLM and platform observability integrations.
+
+**LLM tracing:**
+- Langfuse
+
+**Platform observability:**
+- Azure Application Insights
+- AWS CloudWatch
+- Google Cloud Monitoring
+- OpenTelemetry and Prometheus-compatible integrations
+
+Provider selection is handled through configuration and dedicated factory components.
+
+## Architecture and project structure
+
+The repository follows a Python `src` layout. The installable package is separated from the root-level examples and demonstration runner.
+
+```text
+mhlabs-agents/
+|-- src/
+|   `-- mhlabs_agents/
+|       |-- __init__.py
+|       |-- factory.py
+|       |-- py.typed
+|       |-- agents/
+|       |-- shared/
+|       `-- workflows/
+|-- main.py
+|-- example_usage.py
+|-- pyproject.toml
+|-- requirements.txt
+|-- requirements-dev.txt
+|-- .env.example
+|-- .gitignore
+|-- LICENSE
+`-- README.md
 ```
-mhlabs_agents/
-├── src/mhlabs_agents/
-│   ├── shared/            # constants, config, DB, secrets, storage, LLM, MCP,
-│   │                       # skills, tools, prompts, workflows, observability
-│   ├── agents/             example_research/, example_writer/, supervisor/
-│   ├── workflows/          example_workflow/
-│   ├── main.py              --demo scenario runner (the verification gate, §27)
-│   └── factory.py           the single async wiring entry point (§23)
-├── SPEC.md, CLAUDE.md
-├── docs/                    per-story design docs, dependency refresh notes
-├── example_usage.py         minimal runnable usage walkthrough
-├── azure-pipelines.yml      build + publish pipeline (triggers on merge to main)
-├── pyproject.toml, requirements.txt, requirements-dev.txt
-└── .env.example
-```
 
-There is no `tests/` directory — that is a deliberate decision (`SPEC.md` §1, §3).
-`main.py --demo all` is this repo's verification suite.
+| Component | Responsibility |
+|---|---|
+| `src/mhlabs_agents/` | Installable framework package |
+| `agents/` | Agent implementations and orchestration components |
+| `shared/` | Configuration, database, secrets, storage, LLM, MCP, skills, tools, prompts, and observability |
+| `workflows/` | Workflow implementations and reusable workflow components |
+| `factory.py` | Central asynchronous system initialization and dependency wiring |
+| `main.py` | Integration demonstration runner |
+| `example_usage.py` | Developer-facing usage walkthrough |
+| `pyproject.toml` | Package metadata, build configuration, and runtime dependencies |
+| `requirements.txt` | Fully pinned runtime environment |
+| `requirements-dev.txt` | Runtime dependencies and development tooling |
+| `.env.example` | Configuration template |
 
 ## Getting started
 
 ### Prerequisites
 
-- Python 3.11+
-- A running MongoDB instance (hard dependency, §6) — Cosmos DB (Mongo API) works too
-- One of the four secrets providers configured and reachable (Azure CLI `az login`,
-  `aws configure`, `gcloud auth application-default login`, or `vault login`,
-  depending on which you pick)
+- Python 3.11 or later, within the supported Python version range declared in `pyproject.toml`.
+- A reachable MongoDB instance. MongoDB is a core framework dependency; compatible MongoDB API services may also be used where supported.
+- Access to a configured secrets provider.
+- Credentials and connectivity for whichever LLM, storage, checkpointer, and observability providers you intend to use.
 
-### Install
+Depending on your secrets provider, authentication may require one of the following:
+
+- Azure CLI: `az login`
+- AWS CLI: `aws configure`
+- Google Cloud CLI: `gcloud auth application-default login`
+- HashiCorp Vault CLI: `vault login`
+
+### Clone the repository
 
 ```bash
-git clone <this-repo-url>
-cd mhlabs_agents
-pip install -r requirements.txt
+git clone https://github.com/MusaddiqueHussainLabs/mhlabs-agents.git
+cd mhlabs-agents
 ```
 
-For local development/editable installs, use `requirements-dev.txt` instead (it
-starts with `-r requirements.txt` and adds dev tooling only).
+### Install the package
 
-### Configure
+Install the framework and its declared runtime dependencies:
 
-Copy `.env.example` to `.env` and fill in the block for whichever
-`SECRETS_PROVIDER` / `OBJECT_STORAGE_PROVIDER` / `CHECKPOINTER` /
-`LLM_ROUTING` / `LLM_OBSERVABILITY` / `PLATFORM_OBSERVABILITY` you're actually
-running — leave the other providers' blocks blank (or delete their source files
-entirely per `SPEC.md` §4 if you don't need them).
+```bash
+python -m pip install .
+```
 
-**Never put a real secret value in `.env`.** Only the active secrets provider's own
-connection config (e.g. `AZURE_KEY_VAULT_URL`) belongs there — every other secret
-(API keys, connection strings) is resolved at process startup from the configured
-vault via `resolve_secrets()`.
+For local development, install the package in editable mode:
 
-### Run
+```bash
+python -m pip install -e .
+```
+
+To install the complete pinned development environment, including the development and packaging tools:
+
+```bash
+python -m pip install -r requirements-dev.txt
+```
+
+### Configure the environment
+
+Copy the example environment file:
+
+```bash
+cp .env.example .env
+```
+
+On Windows PowerShell:
+
+```powershell
+Copy-Item .env.example .env
+```
+
+Configure the provider settings required by your application, including:
+
+- `SECRETS_PROVIDER`
+- `OBJECT_STORAGE_PROVIDER`
+- `CHECKPOINTER`
+- `LLM_ROUTING`
+- `LLM_OBSERVABILITY`
+- `PLATFORM_OBSERVABILITY`
+
+Configure the connection details and authentication for the selected backends.
+
+**Never commit real credentials or secret values in `.env`.**
+
+The `.env` file should contain configuration and the connection details required to access the selected secrets provider. Application secrets, such as LLM API keys and database credentials, should be retrieved through the configured secrets integration using `resolve_secrets()`.
+
+Keep `.env` out of source control.
+
+## Running the demonstrations
+
+The repository includes a root-level demonstration runner.
+
+Run all available demonstration scenarios:
 
 ```bash
 python main.py --demo all
 ```
 
-This bootstraps the full system (`factory.create_full_system()`) and runs every
-demo scenario end-to-end against your real configured backends — secrets, storage,
-checkpointer, MCP, tools, skills, observability, LLM calls, agents, workflows, the
-supervisor, structured output, streaming, and middleware. It must exit `0` before
-any change is considered done.
+The runner exercises the framework's configured capabilities, which may include:
 
-Run a single scenario instead of the full suite with `--demo <name>`, e.g.
-`python main.py --demo supervisor`. See `main.py`'s `DEMO_SCENARIOS` for the full
-list.
+- Application startup and secrets resolution
+- Storage and checkpointer integrations
+- Tool registration
+- Skills and skill middleware
+- Observability integrations
+- LLM provider invocation and routing
+- Agent execution
+- Workflow execution
+- Supervisor routing
+- Structured output
+- Streaming
+- Middleware behavior
 
-For a shorter, narrative walkthrough of the main call paths (bootstrap once, call
-one agent directly, call a workflow directly, call the supervisor with forced vs.
-adaptive routing), see [`example_usage.py`](example_usage.py):
+Some scenarios require live infrastructure, cloud credentials, external services, or paid LLM API access. Configure the required services before running them.
+
+To execute an individual scenario:
+
+```bash
+python main.py --demo supervisor
+```
+
+Refer to the `DEMO_SCENARIOS` definition in `main.py` for the currently supported scenario names.
+
+The demonstration runner is an integration and verification aid. It is not a substitute for a dedicated automated unit-test suite.
+
+## Example usage
+
+For a shorter walkthrough of the framework's public usage patterns, see:
 
 ```bash
 python example_usage.py
 ```
 
-## Making this repo your own
+The example demonstrates the main application interaction patterns:
 
-This is not a scaffolding tool — there is no generation step. To adapt it:
+1. Initialize the framework.
+2. Invoke an agent directly.
+3. Execute a workflow.
+4. Invoke the supervisor with forced routing.
+5. Invoke the supervisor with adaptive routing.
 
-1. Rename the package (`src/mhlabs_agents/` and its internal references)
-   if you want a different name.
-2. Delete whichever provider files you don't need under `shared/secrets/`,
-   `shared/storage/`, `shared/observability/`, etc., and remove the matching lines
-   from `requirements.txt`/`pyproject.toml` — **except** `SECRETS_PROVIDER`, which
-   has no "delete it" option in any environment (`SPEC.md` §4, §8).
-3. Delete the example domain (`agents/example_research/`, `agents/example_writer/`,
-   `agents/supervisor/`, `workflows/example_workflow/`) if you don't want it, and
-   remove their `SeederService` seed rows.
-4. Build your own agents/workflows following the existing patterns (`SPEC.md` §5,
-   §10, §13).
+Use this example as a starting point when integrating the framework into your own application.
 
-## Build and verify
+## Using the framework in your application
 
-There is no separate build step beyond a normal Python package build
-(`python -m build`). Verification is:
+Install `mhlabs-agents` in your application environment and import the required framework components.
+
+The framework is intended to provide reusable infrastructure and orchestration capabilities. Application-specific business logic should remain in the consuming application.
+
+Typical integration responsibilities include:
+
+- Defining application-specific agents.
+- Implementing application-specific workflows.
+- Registering tools and skills.
+- Configuring provider integrations.
+- Initializing the framework through its factory.
+- Invoking agents and workflows from application services or APIs.
+
+Keep application-specific configuration and business logic separate from the reusable framework package.
+
+## Extending the framework
+
+The framework is designed for extension rather than application-specific customization of its internal implementation.
+
+Common extension points include:
+
+- Adding new agent implementations.
+- Creating new LangGraph workflows.
+- Registering additional tools.
+- Adding skills and skill integrations.
+- Configuring supported LLM providers.
+- Selecting supported secrets and storage backends.
+- Integrating observability providers.
+
+Follow the existing package structure and established implementation patterns when extending the framework.
+
+Provider integrations should remain isolated behind their corresponding abstractions and factories. Avoid introducing provider-specific dependencies into unrelated framework components.
+
+## Build and package validation
+
+Build the source distribution and wheel:
 
 ```bash
-python main.py --demo all
+python -m build
 ```
 
-`requirements.txt` uses exact pins (`package==X.Y.Z`, fully reproducible) and
-`pyproject.toml` mirrors those pins exactly (`SPEC.md` §22) — this repo is the
-project, not a library resolved against with floor constraints by third parties.
-"Always latest" is handled through a periodic, documented dependency-refresh pass
-(see [`docs/DEPENDENCY_REFRESH.md`](docs/DEPENDENCY_REFRESH.md)), never by leaving
-`requirements.txt` unpinned.
+Validate the generated distribution metadata:
+
+```bash
+python -m twine check dist/*
+```
+
+Install the generated wheel into a clean virtual environment and verify that the package imports successfully before publishing a release.
+
+## Dependency management
+
+The project maintains exact dependency pins for reproducible builds.
+
+- `requirements.txt` contains exact runtime dependency versions using `package==X.Y.Z`.
+- `pyproject.toml` mirrors the runtime dependency pins exactly.
+- `requirements-dev.txt` includes the runtime requirements and additional development tools.
+
+Every runtime dependency update must be reviewed and applied consistently to both `requirements.txt` and `pyproject.toml`.
+
+After updating dependencies, validate the environment:
+
+```bash
+python -m pip install -r requirements.txt
+python -m pip check
+python -m build
+python -m twine check dist/*
+```
+
+Run the relevant integration demonstrations after dependency changes.
+
+Do not introduce unpinned runtime dependencies or allow the two dependency definitions to drift.
 
 ## Contributing
 
-- All work goes to `develop` via PR — no direct merges to `main`.
-- Branch naming: `feature/phase{N}-{story-slug}`, `release/v{semver}`,
-  `hotfix/{slug}`.
-- Read [`CLAUDE.md`](CLAUDE.md) and [`SPEC.md`](SPEC.md) in full before making
-  changes — they are the binding contract for how this repo is extended, including
-  the constants-first rule, the MongoDB-backed prompt system, and the standard
-  agent middleware stack.
-- Every change that adds or modifies logic must add or update the matching
-  `--demo` scenario in `main.py`, and `python main.py --demo all` must pass before
-  a PR is raised.
+Contributions are welcome.
+
+Before submitting a change:
+
+- Understand the existing package structure and implementation patterns.
+- Keep changes focused and avoid unrelated refactoring.
+- Preserve the framework's provider abstraction and runtime configuration model.
+- Keep secrets out of source control.
+- Update relevant examples when public APIs or usage patterns change.
+- Validate dependency consistency when adding or updating runtime packages.
+- Run the relevant demonstrations and package validation commands.
+
+Submit changes through a pull request with a clear description of the implementation, its impact, and the validation performed.
+
+## License
+
+This project is licensed under the MIT License. See [LICENSE](LICENSE) for details.
+
+---
+
+**MHLabs — Modular, extensible building blocks for agentic AI systems.**
