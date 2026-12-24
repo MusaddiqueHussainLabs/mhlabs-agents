@@ -1,0 +1,33 @@
+# Local development services ONLY. Not a deployment artifact.
+#   docker compose up -d
+#   python scripts/seed_local_secrets.py
+# Ollama is not in here: run it on the host (`ollama run gpt-oss:20b`) so it can use your GPU.
+services:
+  mongodb:
+    image: mongo:7.0
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongodb-data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  # floci-az: free Azure emulator (https://floci.io/az/) — Key Vault + Blob on one port.
+  # No Docker socket mounted: only Azure Functions/Cosmos engines need it, and Functions is disabled.
+  floci-az:
+    image: floci/floci-az:latest
+    ports:
+      - "4577:4577"
+    environment:
+      FLOCI_AZ_STORAGE_MODE: hybrid          # in-memory + async flush, so the seeded vault survives restarts
+      FLOCI_AZ_SERVICES_FUNCTIONS_ENABLED: "false"
+    volumes:
+      - floci-data:/app/data
+    # The image ships its own HEALTHCHECK (GET /_floci/health); no override needed.
+
+volumes:
+  mongodb-data:
+  floci-data:

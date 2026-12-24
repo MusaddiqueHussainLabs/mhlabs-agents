@@ -1,0 +1,10 @@
+# sdist contents: source + metadata only. Development material stays in the repository.
+include README.md LICENSE CHANGELOG.md pyproject.toml
+recursive-include src *.py py.typed
+prune docs
+prune examples
+prune scripts
+prune .github
+exclude main.py example_usage.py docker-compose.yml
+exclude requirements.txt requirements-dev.txt .env.example litellm_config.yaml
+global-exclude __pycache__ *.py[cod] .DS_Store

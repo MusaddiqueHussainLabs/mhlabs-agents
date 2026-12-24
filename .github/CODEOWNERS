@@ -1,0 +1,6 @@
+# Replace OWNER with your GitHub username or team, e.g.  * @mhlabs/maintainers
+# (An unknown owner is reported as an error by GitHub, so it is left commented until you fill it in.)
+# *                       @OWNER
+# /.github/               @OWNER
+# /pyproject.toml         @OWNER
+# /docs/                  @OWNER

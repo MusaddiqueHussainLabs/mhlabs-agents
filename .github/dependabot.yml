@@ -1,0 +1,16 @@
+version: 2
+updates:
+  # Python dependencies: opens PRs against requirements.txt (the tested pins). CI's smoke check fails
+  # until pyproject.toml's matching lower bound is raised in the same PR — see CONTRIBUTING.md.
+  - package-ecosystem: pip
+    directory: "/"
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    groups:
+      langchain-stack:
+        patterns: ["langchain*", "langgraph*"]
+  - package-ecosystem: github-actions
+    directory: "/"
+    schedule:
+      interval: weekly

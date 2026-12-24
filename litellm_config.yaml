@@ -1,0 +1,29 @@
+# LiteLLM auto-routing configuration. Only active when llm_routing=litellm_auto_router and LiteLLM Proxy is deployed.
+model_list:
+  - model_name: smart-router
+    litellm_params:
+      model: auto_router/complexity_router
+      drop_params: true
+      complexity_router_config:
+        tiers:
+          SIMPLE:    ["gpt-4o-mini", "claude-haiku-4-5"]
+          MEDIUM:    gpt-4o
+          COMPLEX:   claude-sonnet-5
+          REASONING: gpt-5.5
+        classifier_type: llm
+        classifier_llm_config:
+          model: claude-haiku-4-5-20251001
+          timeout_ms: 2000
+        keyword_tier_rules:
+          - keywords: ["hi", "hello", "thanks"]
+            tier: SIMPLE
+          - keywords: ["kubernetes", "k8s", "istio"]
+            tier: REASONING
+        semantic_keyword_matching: true
+        embedding_model: voyage-3-5
+        match_threshold: 0.5
+        custom_technical_keywords: [kafka, redis, postgresql, udp, dns]
+        adaptive: true
+        session_affinity: true
+        session_affinity_ttl_seconds: 3600
+      complexity_router_default_model: claude-sonnet-5

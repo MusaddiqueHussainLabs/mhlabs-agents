@@ -1,0 +1,78 @@
+# CI — runs on every pull request into main and on every push to main.
+# Branch protection requires the single job `ci-ok`, which succeeds only if lint, build and smoke all do.
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    name: lint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install ruff==0.16.2
+      # Rules that catch real bugs (syntax errors, undefined names). The existing code is not yet clean
+      # under ruff's full default rule set; widen this selection as it gets cleaned up.
+      - run: ruff check --select E9,F63,F7,F82 src scripts examples main.py example_usage.py
+
+  build:
+    name: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install --upgrade pip build twine
+      - run: python -m build
+      - run: twine check dist/*
+      - name: Distributions contain only the package and its metadata
+        run: python scripts/check_dist.py
+      - name: Wheel installs and imports in a clean virtualenv
+        run: |
+          python -m venv /tmp/wheel-check
+          /tmp/wheel-check/bin/pip install --no-deps dist/*.whl
+          /tmp/wheel-check/bin/python -c "import mhlabs_agents; print('wheel import ok, version', mhlabs_agents.__version__)"
+
+  smoke:
+    name: smoke (py${{ matrix.python-version }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.11", "3.12"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+          cache: pip
+          cache-dependency-path: requirements.txt
+      # requirements.txt = the exact, tested pins (+ `-e .`), so this runs against the validated versions.
+      - run: pip install -r requirements.txt
+      - run: python scripts/smoke_check.py
+
+  ci-ok:
+    name: ci-ok
+    if: always()
+    needs: [lint, build, smoke]
+    runs-on: ubuntu-latest
+    steps:
+      - name: All required jobs succeeded
+        run: |
+          echo "lint=${{ needs.lint.result }} build=${{ needs.build.result }} smoke=${{ needs.smoke.result }}"
+          test "${{ needs.lint.result }}" = "success" && test "${{ needs.build.result }}" = "success" && test "${{ needs.smoke.result }}" = "success"
