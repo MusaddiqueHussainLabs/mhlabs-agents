@@ -52,6 +52,6 @@ azure-monitor-opentelemetry==1.8.9
 google-cloud-monitoring==2.31.0
 google-cloud-logging==3.16.2
 opentelemetry-sdk==1.43.0
-opentelemetry-exporter-otlp==1.43.0
+opentelemetry-exporter-otlp==1.46.2
 watchtower==3.4.0
 -e .
