@@ -36,7 +36,7 @@ RestrictedPython==8.4
 azure-identity==1.25.3
 azure-keyvault-secrets==4.11.0
 boto3==1.43.69
-google-cloud-secret-manager==2.30.0
+google-cloud-secret-manager==2.34.0
 hvac==2.4.0
 
 # Object storage providers not already covered by boto3
